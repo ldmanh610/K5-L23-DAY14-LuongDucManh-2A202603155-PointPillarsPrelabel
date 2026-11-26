@@ -50,3 +50,17 @@ Số đo từ `scripts/pp_prelabel.py --frames d14_155/frames_B.txt --config d14
 - **Tập tune quá nhỏ (chỉ 3 frame):** Tune trên 3 frame (`s01f26`, `s03f58`, `s04f51`) rất dễ overfit vào mật độ giao thông và bối cảnh riêng của 3 khung hình đó; kết quả leave-one-out cho thấy chỉ cần bỏ `s04f51` là lưới đã chuyển sang chọn `score_thr=0.4, min_points=5`.
 - **Giới hạn miền dữ liệu của model KITTI:** PointPillars được huấn luyện trên KITTI (3 lớp `Car`, `Pedestrian`, `Cyclist`, LiDAR phía trước) nên không có lớp `Truck` và `Bus`, thường xuyên bỏ sót, tách nhỏ hoặc gán nhầm xe buýt/xe tải thành `Car`, đồng thời hay sinh hộp thừa trên bụi cây và hàng rào đặc trưng của đường phố trong dữ liệu VF.
 - **Công thức chi phí chỉ là thước đo ước lượng:** Công thức `0.3·xóa + 1.0·thêm + 0.5·sửa` trong phạm vi 50 m không phản ánh trực tiếp thời gian thao tác thực tế trên CVAT (ví dụ vẽ mới một xe buýt 18 m hoặc căn lại hướng/đáy hộp trong vùng điểm thưa tốn nhiều thời gian hơn nhiều so với xóa một hộp thừa rõ ràng), nên mức giảm 41% chỉ là giảm điểm chi phí trên tập A, không tương đương với tiết kiệm 41% thời gian gán nhãn thực tế.
+
+## 6. Điểm cộng — Hướng 2: Chạy PointPillars bên trong CVAT (Nuclio)
+
+- **Thư mục function:** [`bonus/pp-2a202603155/`](../../bonus/pp-2a202603155/) gồm [`function.yaml`](../../bonus/pp-2a202603155/function.yaml) và [`main.py`](../../bonus/pp-2a202603155/main.py) (đã deploy vào project `cvat`, namespace `nuclio`, tên function `pp-2a202603155` / `PointPillars 2A202603155`, trạng thái `ready` trong Docker `nuclio-nuclio-pp-2a202603155`).
+- **Cách gọi API:** Tạo task 3D riêng `D14-155-A-NUCLIO` (Task `#30`, Job `#27`, gồm đúng 3 frame tập A) để không ghi đè nhãn đã sửa của `D14-155-A`, rồi gọi `POST /api/lambda/requests` với `{"function": "pp-2a202603155", "task": 30, "threshold": 0.1, "cleanup": true}`. Job hoàn tất `status: finished, progress: 100`.
+- **Dữ liệu xuất & video ngắn:** Kết quả cuboid lấy trực tiếp từ `GET /api/jobs/27/annotations` lưu tại [`bonus/pp-2a202603155/nuclio_pred_A.json`](../../bonus/pp-2a202603155/nuclio_pred_A.json), video minh họa ngắn lưu tại [`bonus/pp-2a202603155/demo_nuclio_vs_offline.mp4`](../../bonus/pp-2a202603155/demo_nuclio_vs_offline.mp4).
+- **So khớp với `d14_155/pred_A.json` offline** (đếm số box CVAT có tâm 3D cách box offline cùng label không quá `0,5 m`):
+
+| Frame | Box CVAT | Box offline | Trùng tâm ≤ 0,5 m | Ghi chú |
+|---|---:|---:|---:|---|
+| `s01f26` | 30 | 31 | 30 | Khớp 30/31 box; lệch 1 box điểm thấp sát ngưỡng do intensity khôi phục từ kênh `rgb` của PCD chỉ là xấp xỉ |
+| `s03f58` | 37 | 36 | 34 | Chênh vài box điểm thấp quanh `score ≈ 0.1` do lượng tử hóa intensity 8-bit trong PCD |
+| `s04f51` | 24 | 22 | 22 | Khớp đủ 22/22 box offline; CVAT sinh thêm 2 box điểm thấp sát ngưỡng `0.1` |
+| **Tổng** | **91** | **89** | **86** | Khớp 86/89 box offline (96,6%); sai lệch nhỏ đúng kỳ vọng vì cường độ phản xạ trong PCD là bản xấp xỉ từ `vf_common.intensity_gray` |
