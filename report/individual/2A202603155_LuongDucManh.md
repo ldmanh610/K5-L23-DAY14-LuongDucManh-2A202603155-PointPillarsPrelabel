@@ -10,16 +10,43 @@
 
 ## 2. Tập A: sửa tay và tune
 
-(Đang cập nhật sau bước 6)
+| Cấu hình | Xóa | Thêm | Sửa | Chi phí |
+|---|---:|---:|---:|---:|
+| Gốc (`score_thr=0.1, min_points=0`) | 53 | 5 | 0 | 20.9 |
+| `best_config.json` (`score_thr=0.5, min_points=0`) | 11 | 9 | 0 | 12.3 |
+
+- Tham số đã đổi trong `best_config.json`: `score_thr` từ `0.1` lên `0.5` (`min_points` giữ nguyên `0`; trên lưới thử, `score_thr=0.5` với `min_points=0, 5, 10` đều cho cùng chi phí `12.3`).
+- Kết quả leave-one-out (dán các dòng `scripts/pp_sweep.py` in ra):
+  ```text
+  Leave-one-out (chọn trên các frame còn lại, chấm trên frame bỏ ra):
+    s01f26: cấu hình chọn {'score_thr': '0.5', 'min_points': '0'} → 2.9 (tốt nhất có thể 2.5)
+    s03f58: cấu hình chọn {'score_thr': '0.5', 'min_points': '0'} → 6.8 (tốt nhất có thể 6.7)
+    s04f51: cấu hình chọn {'score_thr': '0.4', 'min_points': '5'} → 3.2 (tốt nhất có thể 2.6)
+  ```
+- Cấu hình có ổn định trên từng frame không? Vì sao tôi vẫn chọn (hoặc không chọn) nó: Khá ổn định theo xu hướng chung: ở 2/3 lượt bỏ ra (`s01f26` và `s03f58`), cấu hình chọn trùng ngay `score_thr=0.5, min_points=0` và chỉ chênh `0.1–0.4` điểm so với mức tối ưu riêng từng frame; ở `s04f51`, cấu hình chọn trên 2 frame còn lại là `score_thr=0.4, min_points=5` (chi phí `3.2` so với `2.6` của `score_thr=0.5`). Dù `score_thr=0.5` làm tăng nhẹ số hộp bị sót từ `5` lên `9` (+4 điểm), nó loại được tới `42` hộp thừa (giảm `12.6` điểm), và giảm chi phí trên cả 3/3 frame tập A nên tôi chọn `best_config.json` (`score_thr=0.5, min_points=0`) cho tập B.
 
 ## 3. Trước/sau (bước 8)
 
-(Đang cập nhật sau bước 8)
+![so sánh](../../d14_155/compare/s03f58.jpg)
+
+- `scripts/pp_compare.py` báo giảm **41%** công sửa trên tập A (tổng chi phí giảm từ `20.9` xuống `12.3`: `s01f26` `4.6 → 2.9`, `s03f58` `9.8 → 6.8`, `s04f51` `6.5 → 2.6`).
+- Dự đoán ở mục 1 đúng hay sai? Giải thích bằng số box xóa/thêm/sửa: Dự đoán ở mục 1 **đúng**. Đúng như dự đoán, tăng `score_thr` từ `0.1` lên `0.5` là yếu tố quyết định: số hộp thừa cần xóa giảm mạnh từ **53** xuống **11** (tiết kiệm `42 × 0.3 = 12.6` điểm), trong khi số hộp bị sót cần thêm chỉ tăng từ **5** lên **9** (tốn thêm `4 × 1.0 = 4.0` điểm), số hộp cần sửa giữ nguyên **0**, nên tổng chi phí giảm ròng `8.6` điểm (`20.9 → 12.3`). Cũng đúng như dự đoán, `min_points` ít tác dụng hơn hẳn: tại `score_thr=0.1`, tăng `min_points` từ `0` lên `10` chỉ giảm chi phí từ `20.9` xuống `19.4` (xóa giảm `53 → 48`), và khi đã lọc `score_thr=0.5` thì `min_points=0, 5, 10` cho kết quả giống hệt nhau (`12.3`) vì phần lớn hộp thừa trên bụi cây, hàng rào đều chứa trên 10 điểm LiDAR.
 
 ## 4. Tập B
 
-(Đang cập nhật sau bước 9)
+Số đo từ `scripts/pp_prelabel.py --frames d14_155/frames_B.txt --config d14_155/best_config.json --gt d14_155/ref_B.json`:
+
+| Xóa | Thêm | Sửa | Chi phí |
+|---:|---:|---:|---:|
+| 46 | 4 | 5 | 20.3 |
+
+- Loại box tốn công sửa nhất ở tập B:
+  1. **Hộp thừa (false positive) trên cây cối, bụi rậm, dải phân cách** (46 hộp, chiếm `13.8 / 20.3` điểm chi phí): dù đã tăng `score_thr=0.5`, nhiều bụi cây/hàng rào gần đường ở `s02f02`, `s02f41`, `s03f24`, `s05f00`, `s05f48` vẫn có điểm tin cậy `0.50–0.88`.
+  2. **Xe cỡ lớn (`Bus`, `Truck`) bị sót hoặc gán nhầm sang `Car`** (ví dụ xe buýt nối toa cạnh xe ở `s02f02` bị tách thành các hộp `Car` nhỏ, xe tải xanh nặng ở `s05f00` chỉ nhận phần đầu xe dạng `Car`, xe van chở hàng xanh ở `s05f48` bị bỏ sót hoàn toàn, cùng các xe tải/van ở `s03f03`, `s04f08`): mỗi hộp sót tốn `1.0` điểm và mất công căn kích thước 3D trên cả 3 view.
+  3. **Xe hai bánh có người lái (`Cyclist`) bị nhận nhầm thành `Car`** ở `s02f23`, `s02f41`, phải đổi lớp và thu nhỏ kích thước cuboid.
 
 ## 5. Giới hạn
 
-(Đang cập nhật sau bước 9)
+- **Tập tune quá nhỏ (chỉ 3 frame):** Tune trên 3 frame (`s01f26`, `s03f58`, `s04f51`) rất dễ overfit vào mật độ giao thông và bối cảnh riêng của 3 khung hình đó; kết quả leave-one-out cho thấy chỉ cần bỏ `s04f51` là lưới đã chuyển sang chọn `score_thr=0.4, min_points=5`.
+- **Giới hạn miền dữ liệu của model KITTI:** PointPillars được huấn luyện trên KITTI (3 lớp `Car`, `Pedestrian`, `Cyclist`, LiDAR phía trước) nên không có lớp `Truck` và `Bus`, thường xuyên bỏ sót, tách nhỏ hoặc gán nhầm xe buýt/xe tải thành `Car`, đồng thời hay sinh hộp thừa trên bụi cây và hàng rào đặc trưng của đường phố trong dữ liệu VF.
+- **Công thức chi phí chỉ là thước đo ước lượng:** Công thức `0.3·xóa + 1.0·thêm + 0.5·sửa` trong phạm vi 50 m không phản ánh trực tiếp thời gian thao tác thực tế trên CVAT (ví dụ vẽ mới một xe buýt 18 m hoặc căn lại hướng/đáy hộp trong vùng điểm thưa tốn nhiều thời gian hơn nhiều so với xóa một hộp thừa rõ ràng), nên mức giảm 41% chỉ là giảm điểm chi phí trên tập A, không tương đương với tiết kiệm 41% thời gian gán nhãn thực tế.
