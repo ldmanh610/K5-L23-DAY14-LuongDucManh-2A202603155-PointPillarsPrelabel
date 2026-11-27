@@ -1,0 +1,5 @@
+file,job_id,canvas_clicks,shortcut_keys,median_click_gap_ms,mean_click_dist_px,keyboard_ratio,active_span_s,top_keys
+d14-telemetry-job26-s02f02.json,26,24,11,1159,362,0.31,31,Delete×2 Ctrl+z×2 w×1 a×1 s×1
+d14-telemetry-job26-s02f23.json,26,22,10,1318,357,0.31,28,Delete×2 Ctrl+z×2 w×1 s×1 a×1
+d14-telemetry-job26-s03f03.json,26,14,7,1486,363,0.33,20,w×1 a×1 s×1 d×1 ArrowUp×1
+d14-telemetry-job26-s05f00.json,26,19,9,1311,369,0.32,25,Delete×2 Ctrl+z×2 w×1 d×1 a×1
